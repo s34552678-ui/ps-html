@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>StreamHub — YouTube Clone (Feature Complete)</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root{
+      --bg:#f9f9f9; --panel:#fff; --muted:#6b6b6b; --accent:#ff0000; --card-shadow: 0 6px 18px rgba(0,0,0,0.06);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+    body{background:var(--bg); color:#111; display:flex; min-height:100vh; transition:background .2s,color .2s;}
+
+    /* --- Sidebar --- */
+    .sidebar{
+      width:240px; min-width:72px; background:var(--panel); border-right:1px solid #e6e6e6; height:100vh;
+      position:fixed; left:0; top:0; padding:12px 0; overflow:auto; transition:width .22s;
+    }
+    .sidebar.collapsed{width:72px}
+    .brand{display:flex; align-items:center; gap:10px; padding:12px 20px; font-weight:700; color:var(--accent); font-size:18px}
+    .brand i{font-size:22px}
+    .nav{list-style:none; margin:8px 0; padding:0}
+    .nav li{display:flex; align-items:center; gap:12px; padding:10px 18px; cursor:pointer; color:#222; transition:background .12s;}
+    .nav li i {width:24px; text-align:center}
+    .nav li:hover{background:#f1f1f1}
+    .nav li.active{background:#f1f1f1; font-weight:600}
+    .sidebar hr{margin:10px 0; border:0; border-top:1px solid #eee}
+
+    /* --- Main --- */
+    .main{margin-left:240px; flex:1; display:flex; flex-direction:column; min-height:100vh; transition:margin-left .22s}
+    .main.collapsed{margin-left:72px}
+    header.topbar{height:60px; display:flex; align-items:center; gap:12px; padding:8px 18px; background:var(--panel); border-bottom:1px solid #e6e6e6; position:sticky; top:0; z-index:20}
+    .menu-btn{font-size:18px; cursor:pointer; padding:8px; border-radius:6px}
+    .search{flex:1; display:flex; align-items:center; gap:8px}
+    .search input{width:100%; padding:10px 14px; border-radius:999px; border:1px solid #ddd; outline:none}
+    .search button{padding:10px 12px; border-radius:999px; border:1px solid #ddd; background:#fafafa; cursor:pointer}
+    .top-actions{display:flex; gap:10px; align-items:center}
+
+    /* categories */
+    .categories{padding:12px 18px; display:flex; gap:10px; overflow:auto}
+    .chip{padding:8px 12px; background:#f2f2f2; border-radius:999px; cursor:pointer; white-space:nowrap; font-size:13px}
+    .chip.active{background:#111; color:#fff}
+
+    /* videos grid */
+    .content{padding:18px; flex:1; overflow:auto}
+    .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:18px}
+    .card{background:var(--panel); border-radius:10px; overflow:hidden; box-shadow:var(--card-shadow); cursor:pointer; transition:transform .15s}
+    .card:hover{transform:translateY(-6px)}
+    .thumb{width:100%; height:170px; object-fit:cover; display:block}
+    .card-body{padding:10px 12px; display:flex; gap:10px}
+    .avatar{width:42px;height:42px;border-radius:50%; background:#2a7be4;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+    .meta{flex:1}
+    .meta h4{font-size:15px;margin:0 0 6px 0; line-height:1.25}
+    .meta p{margin:0; color:var(--muted); font-size:13px}
+
+    /* modal */
+    .modal{position:fixed; inset:0; background:rgba(0,0,0,0.7); display:none; align-items:flex-start; justify-content:center; padding:32px; z-index:60; overflow:auto}
+    .modal.open{display:flex}
+    .player-wrap{width:100%; max-width:1100px; background:var(--panel); border-radius:12px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.5)}
+    .video-iframe{width:100%; height:560px; background:#000; display:block}
+    .player-body{padding:16px}
+    .title{font-size:18px; margin-bottom:8px}
+    .stats{color:var(--muted); font-size:13px; margin-bottom:12px}
+    .actions{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px}
+    .btn{display:inline-flex; gap:8px; align-items:center; padding:8px 12px; border-radius:999px; background:#f5f5f5; border:1px solid #eee; cursor:pointer}
+    .btn.primary{background:var(--accent); color:#fff; border-color:rgba(0,0,0,0.06)}
+    .btn.ghost{background:transparent; border:1px solid #eee}
+    .channel-row{display:flex; align-items:center; gap:12px; border-top:1px solid #f1f1f1; padding-top:12px; margin-top:12px}
+
+    /* playlist & comments */
+    .side-panel{padding:12px; display:flex; gap:12px; flex-direction:column}
+    .playlist-list{list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px}
+    .playlist-list li{cursor:pointer; padding:8px; border-radius:8px}
+    .playlist-list li.active{background:#f7f7f7}
+    .comments{margin-top:10px}
+    .comment-box{display:flex; gap:8px}
+    .comment-box textarea{flex:1; padding:8px; border-radius:8px; border:1px solid #ddd; min-height:54px}
+    .comment-list{list-style:none; padding:0; margin:8px 0 0 0; display:flex; flex-direction:column; gap:8px}
+    .comment-item{background:#fafafa; padding:8px; border-radius:8px; font-size:14px}
+
+    /* small screens */
+    @media (max-width:900px){
+      .sidebar{left:-9999px; position:fixed; z-index:50; box-shadow:0 10px 40px rgba(0,0,0,0.12)}
+      .sidebar.open{left:0}
+      .main{margin-left:0}
+      .main.collapsed{margin-left:0}
+      .thumb{height:160px}
+      .video-iframe{height:320px}
+    }
+
+    /* dark mode */
+    body.dark{background:#0b0b0b; color:#ddd}
+    body.dark .sidebar{background:#0f0f0f; border-right-color:#222}
+    body.dark .nav li:hover{background:#171717}
+    body.dark .card{background:#111}
+    body.dark .player-wrap{background:#0b0b0b}
+    body.dark .btn{background:#1a1a1a; border-color:#222}
+    body.dark .btn.primary{background:var(--accent)}
+    body.dark .comment-item{background:#141414}
+    body.dark .playlist-list li.active{background:#151515}
+
+    /* small niceties */
+    .muted{color:var(--muted)}
+    .spacer{flex:1}
+  </style>
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><i class="fab fa-youtube"></i><span class="brand-text">StreamHub</span></div>
+
+    <ul class="nav" id="nav">
+      <li class="nav-item active" data-cat="all"><i class="fas fa-home"></i><span class="label">Home</span></li>
+      <li class="nav-item" data-cat="trending"><i class="fas fa-fire"></i><span class="label">Trending</span></li>
+      <li class="nav-item" data-cat="subscriptions"><i class="fas fa-tv"></i><span class="label">Subscriptions</span></li>
+      <hr>
+      <li class="nav-item" data-cat="music"><i class="fas fa-music"></i><span class="label">Music</span></li>
+      <li class="nav-item" data-cat="gaming"><i class="fas fa-gamepad"></i><span class="label">Gaming</span></li>
+      <li class="nav-item" data-cat="comedy"><i class="fas fa-laugh"></i><span class="label">Comedy</span></li>
+      <hr>
+      <li class="nav-item" id="dark-toggle"><i class="fas fa-moon"></i><span class="label">Dark Mode</span></li>
+      <li class="nav-item" id="collapse-toggle"><i class="fas fa-angle-left"></i><span class="label">Collapse</span></li>
+    </ul>
+  </aside>
+
+  <main class="main" id="main">
+    <header class="topbar">
+      <div class="menu-btn" id="mobile-menu"><i class="fas fa-bars"></i></div>
+      <div class="search">
+        <input id="searchInput" placeholder="Search videos or channels..." aria-label="Search" />
+        <button id="searchBtn" title="Search"><i class="fas fa-search"></i></button>
+      </div>
+      <div class="top-actions">
+        <button id="uploadBtn" class="btn ghost"><i class="fas fa-upload"></i></button>
+        <div class="avatar btn" id="profileBtn">U</div>
+      </div>
+    </header>
+
+    <div class="categories" id="categories">
+      <div class="chip active" data-cat="all">All</div>
+      <div class="chip" data-cat="music">Music</div>
+      <div class="chip" data-cat="gaming">Gaming</div>
+      <div class="chip" data-cat="comedy">Comedy</div>
+      <div class="chip" data-cat="programming">Programming</div>
+      <div class="chip" data-cat="live">Live</div>
+      <div class="chip" data-cat="travel">Travel</div>
+      <div class="chip" data-cat="cooking">Cooking</div>
+    </div>
+
+    <section class="content">
+      <div class="grid" id="videosGrid">
+        <!-- video cards inserted here -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal / Player -->
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="player-wrap" role="dialog" aria-modal="true" aria-labelledby="videoTitle">
+      <!-- using iframe for real embeds, but here we will embed <iframe> or <video> depending on URL -->
+      <div id="videoContainer">
+        <!-- iframe inserted here -->
+      </div>
+
+      <div class="player-body">
+        <div class="title" id="videoTitle">Title</div>
+        <div class="stats" id="videoStats">0 views • 0 days ago</div>
+
+        <div class="actions">
+          <button class="btn" id="likeBtn"><i class="fas fa-thumbs-up"></i> <span id="likeCount">0</span></button>
+          <button class="btn" id="dislikeBtn"><i class="fas fa-thumbs-down"></i></button>
+          <button class="btn" id="saveBtn"><i class="fas fa-plus"></i> Save</button>
+          <button class="btn" id="shareBtn"><i class="fas fa-share"></i> Share</button>
+          <div class="spacer"></div>
+          <button class="btn primary" id="subscribeBtn"><i class="fas fa-bell"></i> Subscribe</button>
+        </div>
+
+        <div class="channel-row">
+          <div class="avatar" id="channelAvatar">C</div>
+          <div>
+            <div id="channelName">Channel Name</div>
+            <div class="muted" id="channelSubs">0 subscribers</div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:16px; margin-top:12px; flex-wrap:wrap;">
+          <div style="flex:1; min-width:300px;">
+            <div style="background:#fafafa; padding:12px; border-radius:10px; white-space:pre-line;" id="videoDesc"></div>
+
+            <div class="comments" style="margin-top:12px;">
+              <h4>Comments</h4>
+              <div class="comment-box">
+                <textarea id="commentInput" placeholder="Add a comment..."></textarea>
+                <button class="btn primary" id="postComment">Post</button>
+              </div>
+              <ul class="comment-list" id="commentsList"></ul>
+            </div>
+          </div>
+
+          <aside style="width:320px; min-width:240px;">
+            <div style="padding:12px">
+              <strong>Playlist</strong>
+              <ul class="playlist-list" id="playlistList"></ul>
+            </div>
+          </aside>
+        </div>
+
+      </div>
+
+      <!-- close top-right -->
+      <button class="btn" id="closeModal" style="position:absolute; right:12px; top:12px;"><i class="fas fa-times"></i></button>
+    </div>
+  </div>
+
+  <script>
+    /************** Mock backend / data **************/
+    const mockBackend = {
+      videos: [
+        { id: 'music1', title: 'Top Hits 2023 - Pop Playlist', thumbnail:'https://i.ytimg.com/vi/JGwWNGJdvx8/hqdefault.jpg', channel:'Pop Music Hits', views: '15.2M', date:'2023-08-18', duration:'1:15:42', description: 'Enjoy the biggest pop hits...', videoUrl:'https://www.youtube.com/embed/JGwWNGJdvx8', tags:['music','pop','playlist'] },
+        { id: 'music2', title: 'Chill Lofi Beats - 24/7', thumbnail:'https://i.ytimg.com/vi/5qap5aO4i9A/hqdefault.jpg', channel:'Lofi Girl', views:'125M', date:'2022-06-01', duration:'LIVE', description:'Lofi hip hop beats for studying...', videoUrl:'https://www.youtube.com/embed/5qap5aO4i9A', tags:['music','lofi','live'] },
+        { id: 'gaming1', title:'Minecraft: Modern House Tutorial', thumbnail:'https://i.ytimg.com/vi/GYSElJgoaek/hqdefault.jpg', channel:'Minecraft Masters', views:'8.9M', date:'2024-03-02', duration:'45:22', description:'Step-by-step modern house build...', videoUrl:'https://www.youtube.com/embed/GYSElJgoaek', tags:['gaming','minecraft','tutorial'] },
+        { id: 'gaming2', title:'Fortnite: 25 KILL SOLO VICTORY', thumbnail:'https://i.ytimg.com/vi/4eA7_Y8Vzxo/hqdefault.jpg', channel:'Pro Gamer', views:'3.2M', date:'2025-10-15', duration:'22:15', description:'Insane 25 kill match...', videoUrl:'https://www.youtube.com/embed/4eA7_Y8Vzxo', tags:['gaming','fortnite','gameplay'] },
+        { id: 'comedy1', title:"Try Not To Laugh - Impossible Edition", thumbnail:'https://i.ytimg.com/vi/5NP1jwH2MUE/hqdefault.jpg', channel:'Comedy Central', views:'42.8M', date:'2024-02-12', duration:'15:32', description:'Can you keep a straight face?', videoUrl:'https://www.youtube.com/embed/5NP1jwH2MUE', tags:['comedy','compilation'] },
+        { id: 'prog1', title:'How to Build a YouTube Clone (HTML/CSS/JS)', thumbnail:'https://i.ytimg.com/vi/1Q8fG0TtVAY/hqdefault.jpg', channel:'Web Dev Tutorials', views:'125K', date:'2025-10-10', duration:'12:34', description:'We build a complete YouTube clone...', videoUrl:'https://www.youtube.com/embed/1Q8fG0TtVAY', tags:['programming','web','html'] },
+        { id: 'prog2', title:"React in 1 Hour - Beginner's Tutorial", thumbnail:'https://i.ytimg.com/vi/w7ejDZ8SWv8/hqdefault.jpg', channel:'CodeMaster', views:'456K', date:'2025-09-01', duration:'1:02:15', description:'React components, hooks, and more.', videoUrl:'https://www.youtube.com/embed/w7ejDZ8SWv8', tags:['programming','react'] },
+        { id: 'travel1', title:'Top 10 Travel Destinations 2025', thumbnail:'https://i.ytimg.com/vi/abc123/hqdefault.jpg', channel:'Wanderlust', views:'1.2M', date:'2025-01-15', duration:'14:20', description:'Best places to visit this year.', videoUrl:'https://www.youtube.com/embed/mKN8VS7wNok', tags:['travel','guide'] }
+      ],
+      getVideos(query=''){ if(!query) return this.videos; const q=query.toLowerCase(); return this.videos.filter(v=> v.title.toLowerCase().includes(q) || v.channel.toLowerCase().includes(q) || v.tags.some(t=>t.includes(q))); },
+      getByCategory(cat){ if(cat==='all') return this.videos; return this.videos.filter(v=> v.tags.includes(cat.toLowerCase())); },
+      getById(id){ return this.videos.find(v=>v.id===id); }
+    };
+
+    /************** App State & Storage helpers **************/
+    const appState = {
+      currentList: [...mockBackend.videos],
+      currentVideo: null
+    };
+
+    const storage = {
+      get(key, fallback){ try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }catch(e){ return fallback; } },
+      set(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
+    };
+
+    // persisted maps: likes, saves, subs, comments keyed by video id or channel
+    const likesMap = storage.get('likesMap', {});
+    const dislikesMap = storage.get('dislikesMap', {});
+    const savesMap = storage.get('savesMap', {});
+    const subsMap = storage.get('subsMap', {}); // by channel name
+    const commentsMap = storage.get('commentsMap', {}); // { videoId: [ {text, time} ] }
+
+    /************** DOM refs **************/
+    const videosGrid = document.getElementById('videosGrid');
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const categoriesEl = document.getElementById('categories');
+    const navEl = document.getElementById('nav');
+    const modal = document.getElementById('modal');
+    const videoContainer = document.getElementById('videoContainer');
+    const videoTitleEl = document.getElementById('videoTitle');
+    const videoStatsEl = document.getElementById('videoStats');
+    const videoDescEl = document.getElementById('videoDesc');
+    const playlistList = document.getElementById('playlistList');
+    const commentsList = document.getElementById('commentsList');
+    const commentInput = document.getElementById('commentInput');
+    const postCommentBtn = document.getElementById('postComment');
+    const likeBtn = document.getElementById('likeBtn');
+    const dislikeBtn = document.getElementById('dislikeBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const subscribeBtn = document.getElementById('subscribeBtn');
+    const channelNameEl = document.getElementById('channelName');
+    const channelSubsEl = document.getElementById('channelSubs');
+    const channelAvatar = document.getElementById('channelAvatar');
+    const closeModalBtn = document.getElementById('closeModal');
+    const sidebar = document.getElementById('sidebar');
+    const mobileMenuBtn = document.getElementById('mobile-menu');
+    const darkToggle = document.getElementById('dark-toggle');
+    const collapseToggle = document.getElementById('collapse-toggle');
+    const main = document.getElementById('main');
+
+    /************** Utility functions **************/
+    function timeSince(dateStr){
+      try{
+        const d = new Date(dateStr);
+        const seconds = Math.floor((new Date() - d) / 1000);
+        const intervals = [
+          ['year',31536000],['month',2592000],['day',86400],['hour',3600],['minute',60]
+        ];
+        for(const [unit,sec] of intervals){ const count=Math.floor(seconds/sec); if(count>0) return `${count} ${unit}${count>1?'s':''} ago`; }
+        return 'just now';
+      }catch(e){ return dateStr; }
+    }
+
+    /************** Render grid & cards **************/
+    function renderGrid(list){
+      videosGrid.innerHTML = '';
+      if(list.length===0){
+        videosGrid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:28px; color:#888;">No videos found</div>';
+        return;
+      }
+      list.forEach(v=>{
+        const card = document.createElement('article');
+        card.className = 'card';
+        card.tabIndex = 0;
+        card.innerHTML = `
+          <img class="thumb" loading="lazy" src="${v.thumbnail}" alt="${escapeHtml(v.title)}">
+          <div class="card-body">
+            <div class="avatar">${escapeHtml(v.channel.charAt(0))}</div>
+            <div class="meta">
+              <h4>${escapeHtml(v.title)}</h4>
+              <p class="muted">${escapeHtml(v.channel)} • ${v.views} views • ${timeSince(v.date)}</p>
+            </div>
+          </div>
+        `;
+        card.addEventListener('click',()=> openVideo(v.id));
+        card.addEventListener('keypress', (e)=>{ if(e.key==='Enter') openVideo(v.id) });
+        videosGrid.appendChild(card);
+      })
+    }
+
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+    /************** Open / populate modal **************/
+    function openVideo(id){
+      const video = mockBackend.getById(id);
+      if(!video) return;
+      appState.currentVideo = video;
+
+      // video container: embed YouTube iframe if embed url; otherwise fallback to HTML5 video
+      videoContainer.innerHTML = '';
+      if(video.videoUrl && video.videoUrl.includes('youtube.com/embed')){
+        const iframe = document.createElement('iframe');
+        iframe.className = 'video-iframe';
+        iframe.src = video.videoUrl + '?autoplay=1';
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+        iframe.setAttribute('allowfullscreen','');
+        videoContainer.appendChild(iframe);
+      } else {
+        const vid = document.createElement('video');
+        vid.className = 'video-iframe';
+        vid.src = video.videoUrl || '';
+        vid.controls = true;
+        vid.autoplay = true;
+        videoContainer.appendChild(vid);
+      }
+
+      videoTitleEl.textContent = video.title;
+      videoStatsEl.textContent = `${video.views} views • ${timeSince(video.date)}`;
+      videoDescEl.textContent = video.description;
+      channelNameEl.textContent = video.channel;
+      channelAvatar.textContent = video.channel.charAt(0);
+      channelSubsEl.textContent = `${getSubsCount(video.channel)} subscribers`;
+
+      // like/dislike/save states
+      updateLikeDislikeSaveUI(video.id);
+
+      // playlist (list all videos)
+      renderPlaylist(video.id);
+
+      // comments
+      renderComments(video.id);
+
+      // open modal
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden','false');
+
+      // focus to comment input after small delay for accessibility
+      setTimeout(()=> commentInput.focus(), 400);
+    }
+
+    function closeModal(){
+      // clear iframe src to stop playback
+      const iframe = videoContainer.querySelector('iframe');
+      const vid = videoContainer.querySelector('video');
+      if(iframe) iframe.src = '';
+      if(vid){ vid.pause(); vid.src=''; }
+      appState.currentVideo = null;
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden','true');
+    }
+
+    closeModalBtn.addEventListener('click', closeModal);
+    document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') closeModal(); });
+    modal.addEventListener('click', (e)=>{ if(e.target===modal) closeModal(); });
+
+    /************** Playlist render & click **************/
+    function renderPlaylist(activeId){
+      playlistList.innerHTML = '';
+      mockBackend.videos.forEach(v=>{
+        const li = document.createElement('li');
+        li.textContent = v.title;
+        li.title = v.title;
+        li.className = v.id === activeId ? 'active' : '';
+        li.addEventListener('click', ()=> openVideo(v.id));
+        playlistList.appendChild(li);
+      });
+    }
+
+    /************** Comments **************/
+    function renderComments(videoId){
+      const comments = commentsMap[videoId] || [];
+      commentsList.innerHTML = '';
+      if(comments.length===0){
+        commentsList.innerHTML = '<div class="muted" style="padding:8px 0">No comments yet — be the first!</div>';
+        return;
+      }
+      comments.forEach(c=>{
+        const li = document.createElement('li');
+        li.className = 'comment-item';
+        li.innerHTML = `<div style="font-size:13px; color:#333; font-weight:600">You</div><div style="font-size:13px; color:#555">${escapeHtml(c.text)}</div><div style="font-size:11px; color:#999;margin-top:6px">${timeSince(c.time)}</div>`;
+        commentsList.appendChild(li);
+      });
+    }
+
+    postCommentBtn.addEventListener('click', ()=>{
+      const text = commentInput.value.trim();
+      if(!text || !appState.currentVideo) return;
+      const id = appState.currentVideo.id;
+      const arr = commentsMap[id] || [];
+      arr.unshift({ text, time: new Date().toISOString() });
+      commentsMap[id] = arr;
+      storage.set('commentsMap', commentsMap);
+      commentInput.value = '';
+      renderComments(id);
+    });
+
+    /************** Like / Dislike / Save / Share / Subscribe **************/
+    function updateLikeDislikeSaveUI(videoId){
+      const likes = likesMap[videoId] || 0;
+      const disliked = !!dislikesMap[videoId];
+      const saved = !!savesMap[videoId];
+      likeBtn.querySelector('#likeCount').textContent = likes;
+      likeBtn.style.backgroundColor = likes>0 ? '#fff7f7' : '';
+      dislikeBtn.style.opacity = disliked ? '1' : '0.8';
+      saveBtn.textContent = saved ? 'Saved' : 'Save';
+      saveBtn.querySelector('i')?.classList.toggle('fa-check', saved);
+    }
+
+    likeBtn.addEventListener('click', ()=>{
+      if(!appState.currentVideo) return;
+      const id = appState.currentVideo.id;
+      likesMap[id] = (likesMap[id] || 0) + 1;
+      // ensure dislike is cleared on like
+      if(dislikesMap[id]) delete dislikesMap[id];
+      storage.set('likesMap', likesMap);
+      storage.set('dislikesMap', dislikesMap);
+      updateLikeDislikeSaveUI(id);
+    });
+
+    dislikeBtn.addEventListener('click', ()=>{
+      if(!appState.currentVideo) return;
+      const id = appState.currentVideo.id;
+      dislikesMap[id] = true;
+      // optionally reduce likes
+      if(likesMap[id] && likesMap[id]>0){ likesMap[id] = Math.max(0, likesMap[id]-1); }
+      storage.set('dislikesMap', dislikesMap);
+      storage.set('likesMap', likesMap);
+      updateLikeDislikeSaveUI(id);
+    });
+
+    saveBtn.addEventListener('click', ()=>{
+      if(!appState.currentVideo) return;
+      const id = appState.currentVideo.id;
+      savesMap[id] = !savesMap[id];
+      storage.set('savesMap', savesMap);
+      updateLikeDislikeSaveUI(id);
+      showToast(savesMap[id] ? 'Saved to library' : 'Removed from saved');
+    });
+
+    shareBtn.addEventListener('click', ()=>{
+      if(!appState.currentVideo) return;
+      const url = appState.currentVideo.videoUrl || location.href;
+      // quick copy to clipboard
+      if(navigator.clipboard){
+        navigator.clipboard.writeText(url).then(()=> showToast('Link copied to clipboard'));
+      } else {
+        prompt('Copy this link:', url);
+      }
+    });
+
+    subscribeBtn.addEventListener('click', ()=>{
+      if(!appState.currentVideo) return;
+      const channel = appState.currentVideo.channel;
+      subsMap[channel] = !subsMap[channel];
+      storage.set('subsMap', subsMap);
+      subscribeBtn.textContent = subsMap[channel] ? 'Subscribed' : 'Subscribe';
+      channelSubsEl.textContent = `${getSubsCount(channel)} subscribers`;
+    });
+
+    function getSubsCount(channel){
+      // pretend base number then + subscribers stored
+      const base = 1200000; // 1.2M baseline
+      const offset = subsMap[channel] ? 1200 : 0;
+      // format
+      const n = base + offset;
+      // human-friendly
+      if(n >= 1000000) return (n/1000000).toFixed(1) + 'M';
+      if(n >= 1000) return Math.round(n/1000) + 'K';
+      return String(n);
+    }
+
+    /************** Search & categories & nav **************/
+    function performSearch(q){
+      const results = mockBackend.getVideos(q);
+      appState.currentList = results;
+      renderGrid(results);
+    }
+    searchInput.addEventListener('input', ()=> performSearch(searchInput.value.trim()));
+    searchInput.addEventListener('keypress', (e)=>{ if(e.key==='Enter') performSearch(searchInput.value.trim()); });
+    searchBtn.addEventListener('click', ()=> performSearch(searchInput.value.trim()));
+
+    // categories chips
+    categoriesEl.addEventListener('click', (e)=>{
+      const chip = e.target.closest('.chip');
+      if(!chip) return;
+      document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      const cat = chip.dataset.cat || 'all';
+      const list = mockBackend.getByCategory(cat);
+      appState.currentList = list;
+      renderGrid(list);
+    });
+
+    // sidebar nav
+    navEl.addEventListener('click', (e)=>{
+      const li = e.target.closest('.nav-item');
+      if(!li) return;
+      document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+      li.classList.add('active');
+      const cat = li.dataset.cat || 'all';
+      // for non-tag categories such as trending/subscriptions, just show all or filter heuristically:
+      if(cat === 'trending') {
+        // sort by views desc (simple heuristic)
+        const list = [...mockBackend.videos].sort((a,b)=> parseViews(b.views)-parseViews(a.views));
+        appState.currentList = list;
+        renderGrid(list);
+      } else if(cat === 'subscriptions'){
+        // show videos from subscribed channels
+        const subsChannels = Object.keys(subsMap).filter(ch => subsMap[ch]);
+        const list = mockBackend.videos.filter(v=> subsChannels.includes(v.channel));
+        appState.currentList = list.length? list : mockBackend.videos;
+        renderGrid(appState.currentList);
+      } else {
+        const list = mockBackend.getByCategory(cat);
+        appState.currentList = list;
+        renderGrid(list);
+      }
+    });
+
+    function parseViews(vstr){
+      // simple parse that handles "12.3M", "125K", "3200"
+      if(typeof vstr !== 'string') return 0;
+      if(vstr.includes('M')) return parseFloat(vstr) * 1_000_000;
+      if(vstr.includes('K')) return parseFloat(vstr) * 1_000;
+      return parseInt(vstr.replace(/[^0-9]/g,'')) || 0;
+    }
+
+    /************** UI: Toast, toggles, mobile menu, collapse **************/
+    function showToast(msg){
+      const t = document.createElement('div');
+      t.textContent = msg;
+      t.style.position='fixed';
+      t.style.bottom='20px';
+      t.style.left='50%';
+      t.style.transform='translateX(-50%)';
+      t.style.padding='10px 14px';
+      t.style.background='#222';
+      t.style.color='#fff';
+      t.style.borderRadius='8px';
+      t.style.zIndex=9999;
+      document.body.appendChild(t);
+      setTimeout(()=> t.style.opacity='0', 1800);
+      setTimeout(()=> t.remove(), 2200);
+    }
+
+    mobileMenuBtn.addEventListener('click', ()=>{
+      sidebar.classList.toggle('open');
+    });
+
+    darkToggle.addEventListener('click', ()=>{
+      document.body.classList.toggle('dark');
+      showToast(document.body.classList.contains('dark') ? 'Dark mode enabled' : 'Light mode enabled');
+    });
+
+    collapseToggle.addEventListener('click', ()=>{
+      sidebar.classList.toggle('collapsed');
+      main.classList.toggle('collapsed');
+      // update icon direction
+      const icon = collapseToggle.querySelector('i');
+      icon.classList.toggle('fa-angle-left');
+      icon.classList.toggle('fa-angle-right');
+      // small screens: close
+      if(window.innerWidth <= 900) sidebar.classList.remove('open');
+    });
+
+    /************** Init **************/
+    function init(){
+      renderGrid(appState.currentList);
+
+      // wire up like/dislike/save UI initially in a generic way
+      updateLikeDislikeSaveUI(appState.currentVideo ? appState.currentVideo.id : '');
+
+      // if some channel was subscribed earlier, ensure UI shows that when opening a video (done in openVideo)
+      // restore theme from localStorage? (skipped — simple toggle)
+
+      // close mobile sidebar on outside click
+      document.addEventListener('click', (e)=>{
+        if(window.innerWidth <= 900 && !sidebar.contains(e.target) && !mobileMenuBtn.contains(e.target)) {
+          sidebar.classList.remove('open');
+        }
+      });
+    }
+    init();
+
+    // small helper to seed some data into storage if empty (optional)
+    storage.set('likesMap', likesMap);
+    storage.set('dislikesMap', dislikesMap);
+    storage.set('savesMap', savesMap);
+    storage.set('subsMap', subsMap);
+    storage.set('commentsMap', commentsMap);
+
+    /************** Accessibility: focus trap when modal open (basic) **************/
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'Tab' && modal.classList.contains('open')){
+        // basic: loop focus within modal (player-wrap)
+        const focusable = modal.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])');
+        if(!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length -1];
+        if(e.shiftKey && document.activeElement === first){ last.focus(); e.preventDefault(); }
+        else if(!e.shiftKey && document.activeElement === last){ first.focus(); e.preventDefault(); }
+      }
+    });
+
+  </script>
+</body>
+</html>
